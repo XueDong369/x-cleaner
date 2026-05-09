@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>X Cleaner</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div>
+          <h1>X Cleaner</h1>
+          <p data-i18n="subtitle">按类型清理 X 上的推文、转推、回复和喜欢。</p>
+        </div>
+        <span id="stateBadge" class="badge" data-i18n="idle">未运行</span>
+      </header>
+
+      <section class="toolbar">
+        <label>
+          <span data-i18n="language">语言</span>
+          <select id="languageSelect">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="card warning">
+        <strong data-i18n="warningTitle">不可逆操作</strong>
+        <p data-i18n="warningText">删除推文和回复后通常无法恢复。转推和喜欢会被撤销。请先确认当前页面展示的是你要清理的内容。</p>
+      </section>
+
+      <section class="card option-grid" aria-label="clean options">
+        <label class="checkbox">
+          <input id="cleanTweets" type="checkbox" checked />
+          <span data-i18n="tweets">推文</span>
+        </label>
+        <label class="checkbox">
+          <input id="cleanReposts" type="checkbox" checked />
+          <span data-i18n="reposts">转推</span>
+        </label>
+        <label class="checkbox">
+          <input id="cleanReplies" type="checkbox" checked />
+          <span data-i18n="replies">回复</span>
+        </label>
+        <label class="checkbox">
+          <input id="cleanLikes" type="checkbox" />
+          <span data-i18n="likes">喜欢</span>
+        </label>
+      </section>
+
+      <section class="grid">
+        <label>
+          <span data-i18n="maxActions">最多处理</span>
+          <input id="maxActions" type="number" min="1" max="500" value="50" />
+        </label>
+        <label>
+          <span data-i18n="delayMs">操作间隔（毫秒）</span>
+          <input id="delayMs" type="number" min="500" max="10000" step="100" value="1200" />
+        </label>
+      </section>
+
+      <section class="actions">
+        <button id="startBtn" class="primary" disabled data-i18n="start">开始清理当前页面</button>
+        <button id="stopBtn" class="secondary" data-i18n="stop">停止</button>
+      </section>
+
+      <section class="stats">
+        <div><span id="tweetCount">0</span><small data-i18n="tweetsDone">推文</small></div>
+        <div><span id="repostCount">0</span><small data-i18n="repostsDone">转推</small></div>
+        <div><span id="replyCount">0</span><small data-i18n="repliesDone">回复</small></div>
+        <div><span id="likeCount">0</span><small data-i18n="likesDone">喜欢</small></div>
+        <div><span id="skippedCount">0</span><small data-i18n="skipped">跳过</small></div>
+      </section>
+
+      <pre id="log" class="log" aria-live="polite"></pre>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
