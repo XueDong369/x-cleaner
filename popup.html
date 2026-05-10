@@ -50,9 +50,30 @@
         </label>
       </section>
 
+      <section class="card filters" aria-label="filters">
+        <label>
+          <span data-i18n="keywords">关键词筛选</span>
+          <input id="keywordInput" type="search" data-i18n-placeholder="keywordsPlaceholder" />
+        </label>
+        <div class="date-grid">
+          <label>
+            <span data-i18n="dateStart">开始日期</span>
+            <input id="startDate" type="date" />
+          </label>
+          <label>
+            <span data-i18n="dateEnd">结束日期</span>
+            <input id="endDate" type="date" />
+          </label>
+        </div>
+      </section>
+
       <section class="grid">
         <label>
-          <span data-i18n="maxActions">最多处理</span>
+          <span data-i18n="scanLimit">扫描数量</span>
+          <input id="scanLimit" type="number" min="1" max="2000" value="50" />
+        </label>
+        <label>
+          <span data-i18n="maxActions">最多删除</span>
           <input id="maxActions" type="number" min="1" max="500" value="50" />
         </label>
         <label>
@@ -63,10 +84,14 @@
 
       <section class="actions">
         <button id="startBtn" class="primary" disabled data-i18n="start">开始清理当前页面</button>
+      </section>
+
+      <section class="actions stop-actions">
         <button id="stopBtn" class="secondary" data-i18n="stop">停止</button>
       </section>
 
       <section class="stats">
+        <div><span id="scannedCount">0</span><small data-i18n="scanned">已扫描</small></div>
         <div><span id="tweetCount">0</span><small data-i18n="tweetsDone">推文</small></div>
         <div><span id="repostCount">0</span><small data-i18n="repostsDone">转推</small></div>
         <div><span id="replyCount">0</span><small data-i18n="repliesDone">回复</small></div>

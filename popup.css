@@ -10,12 +10,14 @@
 }
 
 body {
-  width: 360px;
+  width: 440px;
   margin: 0;
   background: #f8fafc;
 }
 
 .panel {
+  max-height: 620px;
+  overflow: auto;
   padding: 16px;
 }
 
@@ -69,6 +71,12 @@ p {
   background: #ffffff;
 }
 
+.card > *,
+.grid > *,
+.toolbar > * {
+  min-width: 0;
+}
+
 .warning {
   border-color: #fecaca;
   background: #fff7ed;
@@ -104,6 +112,10 @@ p {
   gap: 10px;
 }
 
+.grid label:last-child {
+  grid-column: 1 / -1;
+}
+
 label {
   display: block;
   color: #334155;
@@ -112,7 +124,8 @@ label {
 }
 
 input[type="number"],
-input[type="text"],
+input[type="search"],
+input[type="date"],
 select {
   width: 100%;
   margin-top: 6px;
@@ -124,15 +137,38 @@ select {
   font: inherit;
 }
 
+.filters {
+  display: grid;
+  gap: 10px;
+}
+
+.date-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.date-grid > * {
+  min-width: 0;
+}
+
+input::placeholder {
+  color: #94a3b8;
+}
+
 .toolbar select {
   margin-top: 0;
 }
 
 .actions {
   display: grid;
-  grid-template-columns: 1fr 88px;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 12px;
+}
+
+.stop-actions {
+  grid-template-columns: 1fr;
 }
 
 button {
@@ -160,7 +196,7 @@ button:disabled {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-top: 12px;
 }

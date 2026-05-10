@@ -9,7 +9,12 @@ const I18N = {
     reposts: "转推",
     replies: "回复",
     likes: "喜欢",
-    maxActions: "最多处理",
+    keywords: "关键词筛选",
+    keywordsPlaceholder: "多个关键词用逗号分隔；留空则不限制关键词",
+    dateStart: "开始日期",
+    dateEnd: "结束日期",
+    scanLimit: "扫描数量",
+    maxActions: "最多删除",
     delayMs: "操作间隔（毫秒）",
     start: "开始清理当前页面",
     stop: "停止",
@@ -17,6 +22,7 @@ const I18N = {
     repostsDone: "转推",
     repliesDone: "回复",
     likesDone: "喜欢",
+    scanned: "已扫描",
     skipped: "跳过",
     unsupported: "非 X 页面",
     ready: "可启动",
@@ -44,7 +50,12 @@ const I18N = {
     reposts: "Reposts",
     replies: "Replies",
     likes: "Likes",
-    maxActions: "Max actions",
+    keywords: "Keyword filter",
+    keywordsPlaceholder: "Separate keywords with commas; leave empty to match all",
+    dateStart: "Start date",
+    dateEnd: "End date",
+    scanLimit: "Scan limit",
+    maxActions: "Max deletes",
     delayMs: "Delay (ms)",
     start: "Clean current page",
     stop: "Stop",
@@ -52,6 +63,7 @@ const I18N = {
     repostsDone: "Reposts",
     repliesDone: "Replies",
     likesDone: "Likes",
+    scanned: "Scanned",
     skipped: "Skipped",
     unsupported: "Not X",
     ready: "Ready",
@@ -78,10 +90,15 @@ const elements = {
   cleanReposts: document.querySelector("#cleanReposts"),
   cleanReplies: document.querySelector("#cleanReplies"),
   cleanLikes: document.querySelector("#cleanLikes"),
+  keywordInput: document.querySelector("#keywordInput"),
+  startDate: document.querySelector("#startDate"),
+  endDate: document.querySelector("#endDate"),
+  scanLimit: document.querySelector("#scanLimit"),
   maxActions: document.querySelector("#maxActions"),
   delayMs: document.querySelector("#delayMs"),
   startBtn: document.querySelector("#startBtn"),
   stopBtn: document.querySelector("#stopBtn"),
+  scannedCount: document.querySelector("#scannedCount"),
   tweetCount: document.querySelector("#tweetCount"),
   repostCount: document.querySelector("#repostCount"),
   replyCount: document.querySelector("#replyCount"),
@@ -90,12 +107,16 @@ const elements = {
   log: document.querySelector("#log")
 };
 
+const SETTINGS_KEY = "xCleanerSettings";
+
 const state = {
   activeTabId: null,
   isSupportedPage: false,
   language: "zh",
   status: "idle"
 };
+
+let saveTimer = 0;
 
 function t(key, values = {}) {
   let text = I18N[state.language]?.[key] ?? I18N.zh[key] ?? key;
@@ -109,6 +130,9 @@ function applyLanguage() {
   document.documentElement.lang = state.language === "zh" ? "zh-CN" : "en";
   for (const node of document.querySelectorAll("[data-i18n]")) {
     node.textContent = t(node.dataset.i18n);
+  }
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
   }
   renderBadge();
 }
@@ -140,15 +164,55 @@ function updateStartState() {
 }
 
 function normalizeConfig() {
+  const { startDate, endDate } = normalizeDateRange(elements.startDate.value, elements.endDate.value);
+
   return {
     cleanTweets: elements.cleanTweets.checked,
     cleanReposts: elements.cleanReposts.checked,
     cleanReplies: elements.cleanReplies.checked,
     cleanLikes: elements.cleanLikes.checked,
+    keywords: normalizeKeywordText(elements.keywordInput.value),
+    startDate,
+    endDate,
     language: state.language,
+    scanLimit: clamp(Number(elements.scanLimit.value), 1, 2000),
     maxActions: clamp(Number(elements.maxActions.value), 1, 500),
     delayMs: clamp(Number(elements.delayMs.value), 500, 10000)
   };
+}
+
+function normalizeKeywordText(value) {
+  return String(value || "")
+    .split(/[\n,，;；]+/)
+    .map((keyword) => keyword.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+function normalizeDateRange(startValue, endValue) {
+  let startDate = isValidDateInput(startValue) ? startValue : "";
+  let endDate = isValidDateInput(endValue) ? endValue : "";
+
+  if (startDate && endDate && startDate > endDate) {
+    [startDate, endDate] = [endDate, startDate];
+  }
+
+  return { startDate, endDate };
+}
+
+function isValidDateInput(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) {
+    return false;
+  }
+  return !Number.isNaN(new Date(`${value}T00:00:00`).getTime());
+}
+
+function normalizeFilterInputs() {
+  const config = normalizeConfig();
+  elements.keywordInput.value = config.keywords;
+  elements.startDate.value = config.startDate;
+  elements.endDate.value = config.endDate;
+  return config;
 }
 
 function clamp(value, min, max) {
@@ -180,10 +244,36 @@ async function sendToActiveTab(message) {
 }
 
 async function loadPreferences() {
-  const saved = await chrome.storage.local.get({ xCleanerLanguage: "zh" });
+  const saved = await chrome.storage.local.get({ xCleanerLanguage: "zh", [SETTINGS_KEY]: {} });
   state.language = saved.xCleanerLanguage === "en" ? "en" : "zh";
   elements.languageSelect.value = state.language;
+  applySettings(saved[SETTINGS_KEY]);
   applyLanguage();
+}
+
+function applySettings(settings = {}) {
+  elements.cleanTweets.checked = settings.cleanTweets ?? elements.cleanTweets.checked;
+  elements.cleanReposts.checked = settings.cleanReposts ?? elements.cleanReposts.checked;
+  elements.cleanReplies.checked = settings.cleanReplies ?? elements.cleanReplies.checked;
+  elements.cleanLikes.checked = settings.cleanLikes ?? elements.cleanLikes.checked;
+  elements.keywordInput.value = settings.keywords ?? "";
+  const { startDate, endDate } = normalizeDateRange(settings.startDate, settings.endDate);
+  elements.startDate.value = startDate;
+  elements.endDate.value = endDate;
+  elements.scanLimit.value = String(settings.scanLimit ?? elements.scanLimit.value);
+  elements.maxActions.value = String(settings.maxActions ?? elements.maxActions.value);
+  elements.delayMs.value = String(settings.delayMs ?? elements.delayMs.value);
+}
+
+async function saveSettings() {
+  await chrome.storage.local.set({ [SETTINGS_KEY]: normalizeConfig() });
+}
+
+function queueSaveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveSettings().catch((error) => writeLog(error.message));
+  }, 250);
 }
 
 async function init() {
@@ -211,19 +301,36 @@ elements.languageSelect.addEventListener("change", async () => {
 });
 
 for (const input of [elements.cleanTweets, elements.cleanReposts, elements.cleanReplies, elements.cleanLikes]) {
-  input.addEventListener("change", updateStartState);
-}
-
-for (const input of [elements.maxActions, elements.delayMs]) {
   input.addEventListener("change", () => {
-    const config = normalizeConfig();
-    elements.maxActions.value = String(config.maxActions);
-    elements.delayMs.value = String(config.delayMs);
+    updateStartState();
+    queueSaveSettings();
   });
 }
 
+for (const input of [elements.scanLimit, elements.maxActions, elements.delayMs]) {
+  input.addEventListener("change", () => {
+    const config = normalizeConfig();
+    elements.scanLimit.value = String(config.scanLimit);
+    elements.maxActions.value = String(config.maxActions);
+    elements.delayMs.value = String(config.delayMs);
+    queueSaveSettings();
+  });
+}
+
+for (const input of [elements.keywordInput, elements.startDate, elements.endDate]) {
+  input.addEventListener("change", () => {
+    normalizeFilterInputs();
+    queueSaveSettings();
+  });
+}
+
+elements.keywordInput.addEventListener("input", () => {
+  queueSaveSettings();
+});
+
 elements.startBtn.addEventListener("click", async () => {
-  const config = normalizeConfig();
+  const config = normalizeFilterInputs();
+  await saveSettings();
   elements.startBtn.disabled = true;
   setBadge("running", "running");
   writeLog(t("started"));
@@ -259,6 +366,7 @@ chrome.runtime.onMessage.addListener((message) => {
 
   const { stats, status, log } = message;
   if (stats) {
+    elements.scannedCount.textContent = String(stats.scanned ?? 0);
     elements.tweetCount.textContent = String(stats.tweets ?? 0);
     elements.repostCount.textContent = String(stats.reposts ?? 0);
     elements.replyCount.textContent = String(stats.replies ?? 0);
